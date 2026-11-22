@@ -43,7 +43,8 @@ try:
  from tasks.task1_dimm_insert.env.trace import traced_apply_velocity
  from tasks.task1_dimm_insert.env.transition import labels,validate_action,completed_partial
  prerequisite=resolve(CFG["dataset"])/"manifest.json"
- assert json.loads(prerequisite.read_text())["transitions"]>0
+ prior=json.loads(prerequisite.read_text())
+ assert prior.get("transitions",prior.get("rows",0))>0
  scene=ROOT/"tasks/task1_dimm_insert/scene/collection.usda"
  protected=[scene,Path(runtime.__file__),ROOT/"tasks/task1_dimm_insert/env/actions.py"]
  protected_before={str(x):hashlib.sha256(x.read_bytes()).hexdigest() for x in protected}
@@ -160,8 +161,9 @@ try:
     event.update(physics_command_index=executed_steps)
     warning_log.write(json.dumps(event,allow_nan=False)+"\n")
   else:
-   for k,limit in p.cfg["demonstration_limits"].items():
-    if float(p.contact_metrics.get(k,0) or 0)>limit:failure="force_limit:"+k
+   if not getattr(p,"repositioning",False):
+    for k,limit in p.cfg["demonstration_limits"].items():
+     if float(p.contact_metrics.get(k,0) or 0)>limit:failure="force_limit:"+k
   if INJECT and executed_steps>=INJECT and not failure:failure="diagnostic_stop_injected"
   if failure and p.enabled:
    p.enabled=False;p.controller.stop(failure);stopped=True
@@ -199,6 +201,44 @@ try:
   if max(abs(metrics[k+"_angle_deg"]) for k in ("left","right"))>1:raise RuntimeError("Reset latches open")
   if np.linalg.norm(metrics["dimm_position_in_socket_m"][:2])<.05:raise RuntimeError("Not free-space smoke")
   write("reset.json",clean(dict(metrics=metrics,poses=poses,ready=True)))
+  if os.environ.get("TASK1_POLICY_BACKEND")=="recorded_action":
+   from scipy.spatial.transform import Rotation
+   first=json.loads(Path(os.environ["TASK1_RECORDED_SOURCE"]).open().readline())["observations"]
+   target=np.array(first["ee_position_m"],float)
+   orientation=Rotation.from_quat(first["ee_quaternion_xyzw"])
+   p.repositioning=True
+   p.controller.arm();p.enabled=True
+   stable=None;arrived=False
+   for _ in range(240*20):
+    p.controller.goal=(target.copy(),orientation)
+    await omni.kit.app.get_app().next_update_async()
+    actual,_=p.controller.pose()
+    if np.linalg.norm(actual-target)<.0005:
+     stable=p.t if stable is None else stable
+     if p.t-stable>.3:arrived=True;break
+    else:stable=None
+   if not arrived:raise RuntimeError("Recorded arm start not reached")
+   dimm=np.asarray(first["task_truth"]["poses"]["dimm"],np.float32).reshape(1,7)
+   body=p.bodies["dimm"];index=np.array([0],dtype=np.uint32)
+   plan=json.loads((Path(os.environ["TASK1_RECORDED_SOURCE"]).parent/"metadata.json").read_text()).get("diversity_plan",{})
+   rack=p.sv.create_rigid_body_view("/World/MatchedRack")
+   if rack.count!=1:raise RuntimeError("Expected the DIMM rack")
+   current=np.asarray(rack.get_transforms()[0],np.float32)
+   moved=current.copy()
+   moved[:3]=current[:3]+np.asarray(plan["rack_delta_m"],np.float32)
+   moved[3:]= (Rotation.from_euler("z",float(plan["rack_yaw_rad"]))*Rotation.from_quat(current[3:])).as_quat().astype(np.float32)
+   rack.set_transforms(moved.reshape(1,7),index)
+   rack.set_velocities(np.zeros((1,6),np.float32),index)
+   body.set_transforms(dimm,index)
+   body.set_velocities(np.zeros((1,6),np.float32),index)
+   for _ in range(30):await omni.kit.app.get_app().next_update_async()
+   held=body.get_transforms()[0]
+   dimm_error=float(np.linalg.norm(held[:3]-dimm[0,:3]))
+   if dimm_error>.0005:raise RuntimeError("Recorded DIMM start not held: %.6f m"%dimm_error)
+   p.repositioning=False
+   p.controller.stop("recorded_start_ready");p.enabled=False
+   write("recorded_start.json",clean(dict(ee_error_m=float(np.linalg.norm(p.controller.pose()[0]-target)),
+    dimm_error_m=float(np.linalg.norm(held[:3]-dimm[0,:3])))))
   env={k:v for k,v in os.environ.items() if k not in ("PYTHONHOME","PYTHONPATH","LD_LIBRARY_PATH","LD_PRELOAD","PYTHONSTARTUP")}
   env["PYTHONDONTWRITEBYTECODE"]="1"
   env["SERL_REPLAY_DIR"]=str(OUT/"diagnostic_replay" if SMOKE or os.environ.get("TASK1_EVAL")=="1" else resolve(CFG["replay"]))
@@ -235,7 +275,9 @@ try:
  p.timeline.pause()
  episode=Path(p.last_saved_path)
  if failure:
-  tail=completed_partial(json.loads((OUT/"partial_transition.json").read_text()))
+  partial=OUT/"partial_transition.json"
+  if not partial.exists():raise RuntimeError(failure)
+  tail=completed_partial(json.loads(partial.read_text()))
   final=tail["next_observations"];capture(p.native_boundary.total+1,final)
   write("policy_stop.json",dict(final_observation_index=p.native_boundary.total+1,reason=failure))
  child.wait(timeout=90)

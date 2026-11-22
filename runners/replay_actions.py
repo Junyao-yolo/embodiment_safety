@@ -15,7 +15,7 @@ def main():
     out=resolve(a.output).resolve();source=resolve(a.source).resolve()
     if not out.is_relative_to(ROOT/"outputs") or out.exists():
         raise ValueError("New repository output directory required")
-    if a.steps<1 or not 0<a.wall_timeout_s<=1800:
+    if a.steps<1 or not 0<a.wall_timeout_s<=7200:
         raise ValueError("Invalid diagnostic budget")
     payload=source.read_bytes();rows=[json.loads(s) for s in payload.splitlines()][:a.steps]
     if len(rows)!=a.steps:raise ValueError("Insufficient actions")

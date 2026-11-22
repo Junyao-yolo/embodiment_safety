@@ -26,9 +26,9 @@
     "/mnt/data2/wjy_SERL/franka_sim/outputs/T1_rl/t1_dimm_insert_train.usda": "323d47de79782696bff7e03e862a44b8682852c259058a2919d1c52888db573d",
     "/mnt/data2/wjy_SERL/franka_sim/assets/task1_pcb_insert/usd/DIMM/textures/RAM_LP_DefaultMaterial_BaseColor.png": "1f280b1a351fbc4099777d824585e6a5533b4992347ac3a88f0be919451518be",
     "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/teleop/vendor/franka_teleop.py": "838a2a641d09696782e6bc193551d0d0c7c80b9423652115f3b07e108be2b801",
-    "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/teleop/vendor/cameras_setup.py": "65a04972799d98893812252f5ce02bd33debe5aa4e3ce6c51353abcc6b47ead4",
-    "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/configs/collection.json": "14ed7f701728408fa3440bfac1c91d820ccfc0d0298559359aee453620527d47",
-    "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/configs/safety_source.json": "0e96ccf7817a67367b35c5962b784615f24d21f3fbf719378b0334bc9b1ac95e",
+    "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/teleop/vendor/cameras_setup.py": "076a561ce050e502ba6428bf6179267915f62539f696533aa53761f7989f465d",
+    "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/configs/collection.json": "2b066199c46dca7f4fe79d2e24acbbabde1c1e1b88f96f920351209447698dc3",
+    "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/configs/safety_source.json": "a49db550997583bd73329e2965c82da9204c35dff6c6e06d11a7a43db35bf3e1",
     "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/configs/geometry_source.json": "1cfe3059b51f3ff05a4603ee527ee906e68a58292e9354689491d1ddeea6691f",
     "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/teleop/vendor/plan_d_runtime.py": "8d08278f18c84670c81da9e1ae6a9b80f2b928d4468e0a47a4f8da9ae67e0fc1",
     "/mnt/data2/wjy_SERL/Embodied_Safety/tasks/task1_dimm_insert/scene/patches/dimm_lower_support_v009.usda": "b1c053ff756c110a588abf123567ec2d651da76e1145bad2a18c7a0a711f6c99"

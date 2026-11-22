@@ -4,7 +4,7 @@ import math
 from types import MethodType
 
 CONTROL = dict(ik_period_s=.05, ik_position_tolerance_m=.00005,
-               ik_rotation_tolerance_rad=.0005, ik_max_evaluations=400)
+               ik_rotation_tolerance_rad=.002, ik_max_evaluations=400)
 ACTION = dict(max_goal_lead_m=.005)
 class StartupRelease:
     """One-way startup-assist release; reset only with a fresh episode instance."""

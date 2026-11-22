@@ -18,7 +18,9 @@
     "gripper_m_s": 0.06,
     "precision_translation_m_s": 0.006,
     "precision_rotation_rad_s": 0.0872664626,
-    "max_goal_lead_m": 0.005
+    "max_goal_lead_m": 0.005,
+    "goal_lead_horizon_s": 0.25,
+    "max_free_goal_lead_m": 0.03
   },
   "bodies": {
     "dimm": "/World/MatchedDIMM",

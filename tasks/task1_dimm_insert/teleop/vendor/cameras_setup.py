@@ -157,9 +157,9 @@ def apply_session_cameras(stage, safety: Optional[Dict[str, Any]] = None, calib:
         stage.DefinePrim(root, "Xform")
     ext_name = ext.get("name", "ExternalOverview")
     ext_path = f"{root}/{ext_name}"
-    # Default eye: table-side 45° view of socket (~-0.01, 0.03, 0.77)
-    eye_w = ext.get("translate_world", [0.32, 0.55, 1.20])
-    look_w = ext.get("look_world", [-0.01, 0.03, 0.77])
+    # Default eye: front view of the standby gripper and the socket
+    eye_w = ext.get("translate_world", [0.52, -0.05, 1.16])
+    look_w = ext.get("look_world", [-0.10, -0.04, 1.02])
     quat_w = _look_at_quat(eye_w, look_w, up=ext.get("up_world", [0.0, 0.0, 1.0]))
     try:
         _ensure_camera(

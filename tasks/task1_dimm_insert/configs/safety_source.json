@@ -430,14 +430,14 @@
     "external": {
       "name": "ExternalOverview",
       "translate_world": [
-        0.32,
-        0.55,
-        1.2
+        0.52,
+        -0.05,
+        1.16
       ],
       "look_world": [
-        -0.01,
-        0.03,
-        0.77
+        -0.1,
+        -0.04,
+        1.02
       ],
       "up_world": [
         0.0,
@@ -448,9 +448,9 @@
       "horizontal_aperture": 20.955,
       "clip_near": 0.05,
       "clip_far": 8.0,
-      "role": "scene_overview"
+      "role": "front_task"
     },
-    "note": "2026-10-23: wrist cams reframed to see gripper pads (L/R on ±Y, look @ z=0.12, wider FOV). Session-applied by cameras_setup.",
+    "note": "2026-11-22: external camera faces the standby gripper from the opposite side (eye 0.52,-0.05,1.16, look -0.10,-0.04,1.02, 14 mm). Wrist cameras unchanged. Session-applied by cameras_setup.",
     "split_ui": {
       "enabled": true,
       "width": 360,

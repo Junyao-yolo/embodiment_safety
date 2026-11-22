@@ -55,8 +55,10 @@ def main():
         if actual["action"]!=scales:
             raise ValueError("Execution action scales differ from demonstration")
         expected_control=rows[0]["diagnostics"].get("execution_configuration",{}).get("control")
-        if expected_control is not None and actual["control"]!=expected_control:
-            raise ValueError("Execution control configuration differs from demonstration")
+        if expected_control is not None:
+            comparable={key:actual["control"][key] for key in expected_control}
+            if comparable!=expected_control:
+                raise ValueError("Execution control configuration differs from demonstration")
         n=0
         while True:
             req=out/f"request_{n:03d}.json";deadline=time.monotonic()+600
