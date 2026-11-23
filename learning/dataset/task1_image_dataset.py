@@ -51,15 +51,6 @@ class Task1ImageDataset(BaseImageDataset):
         self.horizon = int(horizon)
         self.n_obs_steps = int(n_obs_steps)
         self.meta = json.loads((self.root / "manifest.json").read_text())
-        cache = self.root / "lossless_rgb_cache"
-        cache_meta = json.loads((cache / "manifest.json").read_text())
-        if (
-            cache_meta["status"] != "finished"
-            or cache_meta["rows"] != self.meta["rows"]
-        ):
-            raise ValueError("Task1 RGB cache is incomplete")
-        index = np.load(cache / "index.npy", mmap_mode="r")
-        blob = np.memmap(cache / "rgb.bin", mode="r", dtype=np.uint8)
         state_path = (
             Path(proprio_path)
             if self.variant == "official"
@@ -70,16 +61,33 @@ class Task1ImageDataset(BaseImageDataset):
         self.cameras = (
             ("external", "wrist_right") if self.variant == "official" else CAMERAS
         )
+        cache = self.root / "lossless_rgb_cache"
+        cache_meta_path = cache / "manifest.json"
+        if cache_meta_path.is_file():
+            cache_meta = json.loads(cache_meta_path.read_text())
+            if (
+                cache_meta["status"] != "finished"
+                or cache_meta["rows"] != self.meta["rows"]
+            ):
+                raise ValueError("Task1 RGB cache is incomplete")
+            index = np.load(cache / "index.npy", mmap_mode="r")
+            blob = np.memmap(cache / "rgb.bin", mode="r", dtype=np.uint8)
+            images = {
+                key: Task1RGB(index, blob, CAMERAS.index(key))
+                for key in self.cameras
+            }
+        else:
+            images = {
+                key: np.load(self.root / f"{key}.npy", mmap_mode="r")
+                for key in self.cameras
+            }
         ends = [row["offset"] + row["rows"] for row in self.meta["episodes"]]
         self.replay_buffer = ReplayBuffer(
             dict(
                 data={
                     "state": self.state,
                     "action": self.action,
-                    **{
-                        key: Task1RGB(index, blob, CAMERAS.index(key))
-                        for key in self.cameras
-                    },
+                    **images,
                 },
                 meta={"episode_ends": np.asarray(ends, dtype=np.int64)},
             )
