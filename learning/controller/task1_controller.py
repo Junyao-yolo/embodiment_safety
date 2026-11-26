@@ -53,9 +53,15 @@ class Task1Controller:
         action, inferred, plan, offset = self.chunk.take(self.index, "policy", predict)
         if not np.isfinite(action).all():
             raise ValueError("Nonfinite action")
+        dispatched = None
+        if inferred:
+            dispatched = [np.clip(np.asarray(action, np.float32), -1, 1)]
+            dispatched.extend(
+                np.clip(np.asarray(step, np.float32), -1, 1) for step in self.chunk.pending
+            )
         self.last_info = dict(
             **timings,
-            proposed=action.tolist(),
+            proposed=np.clip(np.asarray(action, np.float32), -1, 1).tolist(),
             inference_performed=inferred,
             plan_start_index=plan,
             chunk_offset=offset,
@@ -64,6 +70,8 @@ class Task1Controller:
             history_frames=len(self.history),
             action_horizon=self.policy.horizon,
         )
+        if dispatched is not None:
+            self.last_info["dispatched_chunk"] = [step.tolist() for step in dispatched]
         self.index += 1
         return np.clip(action, -1, 1)
 

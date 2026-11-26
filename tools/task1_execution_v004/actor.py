@@ -180,6 +180,17 @@ try:
    with timing.span("ipc_poll_wait"):time.sleep(.002 if VARIANT in ("fast","batched_fast","batched_io") else .05)
   reply=json.loads(path.read_text());a=validate_action(reply["executed"])
   if reply["index"]!=n:raise ValueError("Action index mismatch")
+  if reply.get("inference_performed"):
+   from scipy.spatial.transform import Rotation
+   pos=np.asarray(raw["task_truth"]["metrics"]["dimm_position_in_socket_m"],float)
+   dimm=np.asarray(raw["task_truth"]["poses"]["dimm"],float)
+   angle=float(np.degrees((Rotation.from_quat(evaluator.socket_quat).inv()*Rotation.from_quat(dimm[3:])).magnitude()))
+   previous=None if n<1 else json.loads((OUT/f"raw_{n-1:03d}.json").read_text())["sim_time"]
+   with (OUT/"replan.jsonl").open("a") as log:
+    log.write(json.dumps(dict(index=n,sim_time=float(raw["sim_time"]),previous_obs_sim_time=None if previous is None else float(previous),
+      dispatched_chunk=reply.get("dispatched_chunk"),lateral_mm=[float(v)*1000 for v in pos[:2]],
+      lateral_norm_mm=float(np.linalg.norm(pos[:2])*1000),angle_deg=angle,socket_z_mm=float(pos[2])*1000,
+      dimm_world_z_mm=float(dimm[2])*1000,ee_position_m=[float(v) for v in raw["ee_position_m"]]),allow_nan=False)+"\n")
   if SMOKE and (np.linalg.norm(a[:3])>.002/.32+1e-9 or np.any(a[3:]!=0)):raise ValueError("Smoke action bound")
   calls+=1
   return a
