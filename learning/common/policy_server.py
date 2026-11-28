@@ -72,6 +72,16 @@ def run_policy_process(command, controller, log_path, env=None, wall_seconds=Non
                     if kind == "reset":
                         controller.reset(message["seed"])
                         send(connection, {"ok": True})
+                    elif kind == "observe":
+                        try:
+                            controller.observe(message["images"], message["state"])
+                            response = {
+                                "ok": True,
+                                **getattr(controller, "last_info", {}),
+                            }
+                        except ValueError as error:
+                            response = {"error": str(error)}
+                        send(connection, response)
                     elif kind == "action":
                         try:
                             action = controller.act(message["images"], message["state"])

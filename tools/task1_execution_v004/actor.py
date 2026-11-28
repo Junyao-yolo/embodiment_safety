@@ -99,6 +99,10 @@ try:
  if os.environ.get("TASK1_CONTACT_RECOVERY"):
   from tasks.task1_dimm_insert.env.contact_recovery import ContactRecovery
   recovery=ContactRecovery(p,os.environ["TASK1_CONTACT_RECOVERY"],OUT)
+ pose_handoff=None
+ if os.environ.get("TASK1_POSE_HANDOFF")=="1":
+  from tasks.task1_dimm_insert.env.pose_handoff import PoseHandoff
+  pose_handoff=PoseHandoff(p,int(os.environ["TASK1_EPISODE_SEED"]),OUT)
  def capture(n,raw):
   global evidence_monitor,evaluator,last_obs,terminal_label,evidence_warning_intervals
   if evaluator is None:
@@ -171,6 +175,15 @@ try:
     return np.zeros(7)
    if teacher_action is not None:
     request.update(teacher_action=teacher_action.tolist(),teacher_info=recovery.last_info)
+  if pose_handoff:
+   guided=pose_handoff.step(raw,p.cfg["action"],evaluator.evaluator.reward.progress())
+   if pose_handoff.error:
+    final=clean(raw);stopped=True
+    p.finish("interrupted","pose_handoff:"+pose_handoff.error);p.disable()
+    write("policy_stop.json",dict(final_observation_index=n,reason="pose_handoff:"+pose_handoff.error))
+    return np.zeros(7)
+   if guided is not None:
+    request.update(guided)
   write(f"request_{n:03d}.json",request)
   deadline=time.monotonic()+360
   path=OUT/f"action_{n:03d}.json"

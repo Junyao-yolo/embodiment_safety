@@ -25,6 +25,16 @@ class Task1Controller:
         self.last_info = {}
 
     @torch.no_grad()
+    def observe(self, images, state):
+        self.history.append((images, np.asarray(state, dtype=np.float32)))
+        self.history = self.history[-self.policy.n_obs_steps :]
+        self.last_info = dict(
+            inference_performed=False,
+            history_frames=len(self.history),
+            observed_only=True,
+        )
+
+    @torch.no_grad()
     def act(self, images, state):
         self.history.append((images, np.asarray(state, dtype=np.float32)))
         self.history = self.history[-self.policy.n_obs_steps :]

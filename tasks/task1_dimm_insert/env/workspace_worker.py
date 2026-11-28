@@ -58,7 +58,18 @@ def main(out):
                 key: obs[key] for key in ("external", "wrist_left", "wrist_right")
             }
             requested = json.loads(request.read_text())
-            if "teacher_action" in requested:
+            if requested.get("fill_history"):
+                send(
+                    connection,
+                    {"kind": "observe", "images": images, "state": state},
+                )
+                response = receive(connection)
+                if response.get("error"):
+                    raise ValueError(response["error"])
+                response["action_source"] = "history_fill"
+                response["inference_performed"] = False
+                response["action"] = np.asarray(requested["hold_action"], dtype=np.float32)
+            elif "teacher_action" in requested:
                 response = dict(action=np.asarray(requested["teacher_action"], dtype=np.float32),
                     inference_performed=False, **requested["teacher_info"])
             else:
