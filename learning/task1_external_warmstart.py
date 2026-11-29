@@ -58,7 +58,9 @@ def reset_external(policy):
 
 
 def apply_checkpoint(workspace):
-    payload = torch.load(CHECKPOINT, map_location="cpu", pickle_module=__import__("dill"), weights_only=False)
+    checkpoint = os.environ.get("TASK1_WARMSTART_CKPT", CHECKPOINT)
+    reset_external_branch = os.environ.get("TASK1_WARMSTART_RESET_EXTERNAL", "1") == "1"
+    payload = torch.load(checkpoint, map_location="cpu", pickle_module=__import__("dill"), weights_only=False)
     weights = payload["state_dicts"]["ema_model"]
     workspace.model.load_state_dict(weights)
     workspace.ema_model.load_state_dict(weights)
@@ -79,18 +81,20 @@ def apply_checkpoint(workspace):
         "action scale", action["scale"].detach().cpu().tolist(),
         "action offset", action["offset"].detach().cpu().tolist(),
     )
-    probe_name, before_probe = next(
-        (name, value.detach().clone())
-        for name, value in workspace.model.obs_encoder.obs_nets["external"].named_parameters()
-    )
-    torch.manual_seed(EXTERNAL_INIT_SEED)
-    reset_external(workspace.model)
-    after_probe = dict(workspace.model.obs_encoder.obs_nets["external"].named_parameters())[probe_name]
-    if torch.equal(before_probe, after_probe):
-        raise RuntimeError("External reset did not change the branch")
-    workspace.ema_model.obs_encoder.obs_nets["external"].load_state_dict(
-        workspace.model.obs_encoder.obs_nets["external"].state_dict()
-    )
+    if reset_external_branch:
+        probe_name, before_probe = next(
+            (name, value.detach().clone())
+            for name, value in workspace.model.obs_encoder.obs_nets["external"].named_parameters()
+        )
+        torch.manual_seed(EXTERNAL_INIT_SEED)
+        reset_external(workspace.model)
+        after_probe = dict(workspace.model.obs_encoder.obs_nets["external"].named_parameters())[probe_name]
+        if torch.equal(before_probe, after_probe):
+            raise RuntimeError("External reset did not change the branch")
+        workspace.ema_model.obs_encoder.obs_nets["external"].load_state_dict(
+            workspace.model.obs_encoder.obs_nets["external"].state_dict()
+        )
+    print("external_reset", reset_external_branch, "checkpoint", checkpoint)
     external, rest = [], []
     for name, param in workspace.model.named_parameters():
         if not param.requires_grad:
@@ -152,22 +156,30 @@ def main(cfg):
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cudnn.benchmark = True
+    batch_size = int(os.environ.get("TASK1_BATCH_SIZE", "4"))
+    workers = int(os.environ.get("TASK1_NUM_WORKERS", "2"))
     with open_dict(cfg):
         cfg.policy.obs_encoder_activation = "leaky_relu_0.01"
         cfg.training.preserve_normalizer = True
         cfg.training.resume = False
-        cfg.training.num_epochs = 20
+        cfg.training.bf16 = os.environ.get("TASK1_BF16", "0") == "1"
+        cfg.training.num_epochs = int(os.environ.get("TASK1_NUM_EPOCHS", "20"))
         cfg.training.checkpoint_every = 5
-        cfg.training.lr_warmup_steps = 1000
+        cfg.training.lr_warmup_steps = int(os.environ.get("TASK1_WARMUP_STEPS", "1000"))
         cfg.training.gradient_accumulate_every = 1
         cfg.training.rollout_every = 1000
         cfg.training.sample_every = 5
         cfg.task.env_runner.n_test = 0
         cfg.task.dataset.dataset_path = DATASET
-        cfg.dataloader.batch_size = 4
-        cfg.dataloader.num_workers = 2
-        cfg.val_dataloader.batch_size = 4
-        cfg.val_dataloader.num_workers = 1
+        cfg.task.dataset.train_stride = int(os.environ.get("TASK1_TRAIN_STRIDE", "1"))
+        cfg.dataloader.batch_size = batch_size
+        cfg.dataloader.num_workers = workers
+        cfg.dataloader.pin_memory = True
+        cfg.dataloader.persistent_workers = workers > 0
+        cfg.val_dataloader.batch_size = batch_size
+        cfg.val_dataloader.num_workers = min(2, workers)
+        cfg.val_dataloader.pin_memory = True
+        cfg.val_dataloader.persistent_workers = workers > 0
         cfg.checkpoint.topk.monitor_key = "val_loss"
         cfg.checkpoint.topk.mode = "min"
         cfg.checkpoint.topk.k = 3

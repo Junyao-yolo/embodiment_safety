@@ -22,12 +22,22 @@ from learning.common.policy_server import run_policy_process
 from learning.controller.task1_controller import Task1Controller
 
 ROOT = Path("/mnt/data2/wjy_SERL/Embodied_Safety")
-CHECKPOINT = (
-    ROOT
-    / "outputs/runs/task1/diffusion_policy/front_camera_train50_v001/checkpoints/latest.ckpt"
+CHECKPOINT = Path(
+    os.environ.get(
+        "TASK1_HANDOFF_CKPT",
+        str(
+            ROOT
+            / "outputs/runs/task1/diffusion_policy/front_camera_train50_v001/checkpoints/latest.ckpt"
+        ),
+    )
 )
-OUTPUT = ROOT / "outputs/runs/task1/diffusion_policy/pose_handoff_oldckpt_v001"
-SEED = 2026112801
+OUTPUT = Path(
+    os.environ.get(
+        "TASK1_HANDOFF_OUT",
+        str(ROOT / "outputs/runs/task1/diffusion_policy/pose_handoff_oldckpt_v001"),
+    )
+)
+SEED = int(os.environ.get("TASK1_HANDOFF_SEED", "2026112801"))
 
 
 def main():

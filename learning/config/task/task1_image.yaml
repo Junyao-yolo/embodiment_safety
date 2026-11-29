@@ -36,6 +36,7 @@ dataset:
   proprio_path: ${task.dataset.dataset_path}/proprio9.npy
   horizon: ${horizon}
   n_obs_steps: ${n_obs_steps}
+  train_stride: 1
 env_runner:
   _target_: learning.env_runner.task1_image_runner.Task1ImageRunner
   input_variant: current

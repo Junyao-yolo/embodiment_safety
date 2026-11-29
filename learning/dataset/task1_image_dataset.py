@@ -45,11 +45,13 @@ class Task1ImageDataset(BaseImageDataset):
         proprio_path=None,
         horizon=16,
         n_obs_steps=2,
+        train_stride=1,
     ):
         self.root = Path(dataset_path)
         self.variant = input_variant
         self.horizon = int(horizon)
         self.n_obs_steps = int(n_obs_steps)
+        self.train_stride = max(1, int(train_stride))
         self.meta = json.loads((self.root / "manifest.json").read_text())
         state_path = (
             Path(proprio_path)
@@ -95,10 +97,10 @@ class Task1ImageDataset(BaseImageDataset):
         self.train_mask = np.asarray(
             [row["split"] == "train" for row in self.meta["episodes"]]
         )
-        self.sampler = self._sampler(self.train_mask)
+        self.sampler = self._sampler(self.train_mask, self.train_stride)
 
-    def _sampler(self, mask):
-        return SequenceSampler(
+    def _sampler(self, mask, stride=1):
+        sampler = SequenceSampler(
             self.replay_buffer,
             sequence_length=self.horizon,
             episode_mask=mask,
@@ -106,10 +108,14 @@ class Task1ImageDataset(BaseImageDataset):
             pad_after=0,
             key_first_k={key: self.n_obs_steps for key in (*self.cameras, "state")},
         )
+        stride = max(1, int(stride))
+        if stride > 1:
+            sampler.indices = np.ascontiguousarray(sampler.indices[::stride])
+        return sampler
 
     def get_validation_dataset(self):
         result = copy.copy(self)
-        result.sampler = self._sampler(~self.train_mask)
+        result.sampler = self._sampler(~self.train_mask, stride=1)
         return result
 
     def get_normalizer(self, **kwargs):
