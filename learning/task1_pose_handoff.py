@@ -41,6 +41,18 @@ SEED = int(os.environ.get("TASK1_HANDOFF_SEED", "2026112801"))
 
 
 def main():
+    trial_index = None
+    if OUTPUT.name.startswith("trial_"):
+        trial_index = int(OUTPUT.name.split("_", 1)[1])
+    split_path = OUTPUT.parent / "parallel_split.json"
+    if (
+        trial_index is not None
+        and split_path.is_file()
+        and os.environ.get("TASK1_HANDOFF_PARALLEL_OWNER") != "high"
+        and trial_index > json.loads(split_path.read_text())["primary_max"]
+    ):
+        print(f"defer {OUTPUT.name} to the high worker", flush=True)
+        return
     episode = OUTPUT / "eval/episode_01"
     episode.parent.mkdir(parents=True, exist_ok=True)
     if episode.exists():
@@ -65,7 +77,7 @@ def main():
         TASK1_EVAL="1",
         TASK1_DP_ACTION_STEPS=str(policy.n_action_steps),
         TASK1_ONLINE_LEARN="0",
-        TASK1_MAX_STEPS="3000",
+        TASK1_MAX_STEPS="1800",
         TASK1_SMOKE="0",
         TASK1_EPISODE_SEED=str(SEED),
         TASK1_SAFETY_MODE="warn",

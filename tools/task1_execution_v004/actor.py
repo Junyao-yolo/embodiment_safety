@@ -34,7 +34,7 @@ assert VARIANT in ("baseline","analytic","fast","cached_fd","batched_fd","batche
 app=None;p=None;child=None;log=None;native_profiler=None
 try:
  from isaacsim import SimulationApp
- app=SimulationApp({"headless":True,"renderer":"RayTracedLighting","width":640,"height":480,"sync_loads":True,"disable_viewport_updates":VARIANT in ("fast","batched_fast")})
+ app=SimulationApp({"headless":True,"renderer":"RayTracedLighting","width":640,"height":480,"sync_loads":True,"disable_viewport_updates":VARIANT in ("fast","batched_fast") or os.environ.get("TASK1_EVAL")=="1"})
  import numpy as np,omni.usd,omni.kit.app
  from pxr import UsdLux,UsdGeom
  from tasks.task1_dimm_insert.env.episode import Episode as EpisodeCoordinator
@@ -184,6 +184,21 @@ try:
     return np.zeros(7)
    if guided is not None:
     request.update(guided)
+  if pose_handoff and pose_handoff.phase=="policy":
+   z=float(raw["task_truth"]["metrics"]["dimm_position_in_socket_m"][2])
+   trace=getattr(pose_handoff,"z_trace",None)
+   if trace is None:
+    trace=[];pose_handoff.z_trace=trace
+   trace.append(z)
+   reason=None
+   if z>min(trace)+0.008:reason="pose_handoff_lift"
+   elif len(trace)>=300 and min(trace[-300:])>trace[-300]-0.001:reason="pose_handoff_no_progress"
+   if reason:
+    final=clean(raw);stopped=True
+    write("pose_handoff_early_stop.json",dict(reason=reason,index=n,sim_time=float(raw["sim_time"]),socket_z_mm=z*1000,best_socket_z_mm=min(trace)*1000,policy_steps=len(trace)))
+    p.finish("interrupted",reason);p.disable()
+    write("policy_stop.json",dict(final_observation_index=n,reason=reason))
+    return np.zeros(7)
   write(f"request_{n:03d}.json",request)
   deadline=time.monotonic()+360
   path=OUT/f"action_{n:03d}.json"
