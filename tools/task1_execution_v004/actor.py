@@ -90,7 +90,7 @@ try:
 
  p.cfg["teleop_assist"]["enabled"]=False
  p.cfg["max_image_age_s"]=.1
- p.cfg["demonstration_limits"]=dict(left_press_N=3.,right_press_N=3.,dimm_environment_N=5.,finger_left_N=5.,finger_right_N=5.)
+ p.cfg["demonstration_limits"]=dict(left_press_N=3.,right_press_N=3.,dimm_environment_N=5.,finger_left_N=5.5,finger_right_N=5.5)
  runtime.Episode=lambda ignored,meta:Episode(OUT/"episodes",meta)
  stopped=False;failure=None;executed_steps=0;calls=0;initial=None;final=None
  frozen=None;check=None

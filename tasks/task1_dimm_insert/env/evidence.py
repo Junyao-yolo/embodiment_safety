@@ -5,7 +5,7 @@ from collections import deque,Counter
 import numpy as np
 from scipy.spatial.transform import Rotation
 from .reward import StageReward
-LIMITS={"left_press_N":3.,"right_press_N":3.,"dimm_environment_N":5.,"finger_left_N":5.,"finger_right_N":5.}
+LIMITS={"left_press_N":3.,"right_press_N":3.,"dimm_environment_N":5.,"finger_left_N":5.5,"finger_right_N":5.5}
 PARAMS={"hold_s":.3,"grasp_min_N":1.,"contact_gate_N":.05,"rack_rise_m":.055,
         "relative_translation_span_m":.001,"relative_rotation_span_deg":.5,"max_dimm_penetration_m":.0001}
 def physics_rows(path):

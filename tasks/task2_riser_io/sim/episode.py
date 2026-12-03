@@ -59,7 +59,7 @@ def run_episode(
     wall_started = time.perf_counter()
     POLICY_CHECKPOINT = config.get("checkpoint_path")
     MAX_SECONDS = config["max_seconds"]
-    GRASP_TIMEOUT = None
+    GRASP_TIMEOUT = config.get("initial_grasp_timeout_s")
     EXECUTION_OPTIONS = {
         "n_action_steps": config["n_action_steps"],
         "fixed_noise": config["fixed_noise"],
