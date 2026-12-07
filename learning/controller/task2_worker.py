@@ -14,7 +14,9 @@ def main():
         torch.backends.cuda.matmul.allow_tf32=False
         torch.backends.cudnn.allow_tf32=False
         payload=torch.load(sys.argv[1],map_location="cpu",weights_only=False)
+        from learning.controller.task2_vision import apply_saved_vision
         policy=hydra.utils.instantiate(payload["config"]["official_policy"])
+        apply_saved_vision(policy, payload["config"])
         policy.load_state_dict(payload["model"],strict=True)
         execution=json.loads(sys.argv[3])
         policy.n_action_steps=int(execution["n_action_steps"])

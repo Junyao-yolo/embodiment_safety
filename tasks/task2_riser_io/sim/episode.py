@@ -696,13 +696,13 @@ def run_episode(
                     setattr(setup_render, name, value)
                 return
             external = UsdGeom.Camera.Define(stage, "/World/ExternalCamera")
-            external.CreateFocalLengthAttr(23.0)
+            external.CreateFocalLengthAttr(26.0)
             external.CreateClippingRangeAttr(Gf.Vec2f(0.005, 10.0))
             mat = (
                 Gf.Matrix4d()
                 .SetLookAt(
-                    Gf.Vec3d(0.13, -0.57, 1.35),
-                    Gf.Vec3d(-0.15, 0.055, 0.86),
+                    Gf.Vec3d(0.32, -0.28, 1.18),
+                    Gf.Vec3d(-0.22, 0.00, 0.78),
                     Gf.Vec3d(0, 0, 1),
                 )
                 .GetInverse()

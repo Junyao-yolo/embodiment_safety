@@ -75,12 +75,21 @@ class PackedRGBArray:
 
 class Task2ImageDataset(BaseImageDataset):
     def __init__(
-        self, prepared_dir, horizon=16, n_obs_steps=2, pad_before=1, pad_after=7
+        self,
+        prepared_dir,
+        horizon=16,
+        n_obs_steps=2,
+        pad_before=1,
+        pad_after=7,
+        drop_previous_targets=False,
+        joint_noise_std=0.0,
     ):
         self.horizon = int(horizon)
         self.n_obs_steps = int(n_obs_steps)
         self.pad_before = int(pad_before)
         self.pad_after = int(pad_after)
+        self.drop_previous_targets = bool(drop_previous_targets)
+        self.joint_noise_std = float(joint_noise_std)
         manifest, index, blob = load_prepared(str(Path(prepared_dir).resolve()))
         self.episodes = manifest["episodes"]
         states, actions, ends = [], [], []
@@ -91,8 +100,10 @@ class Task2ImageDataset(BaseImageDataset):
             absolute = np.load(episode / "action.npy")
             if state.shape != (len(state), 23) or absolute.shape != (len(state), 48):
                 raise ValueError(f"Invalid observation/action shape: {episode}")
-            states.append(state)
             actions.append(joint_delta_actions(state, absolute))
+            if self.drop_previous_targets:
+                state = np.asarray(state[:, :15], dtype=np.float32)
+            states.append(state)
             total += len(state)
             ends.append(total)
         data = {
@@ -124,6 +135,7 @@ class Task2ImageDataset(BaseImageDataset):
     def get_validation_dataset(self):
         result = copy.copy(self)
         result.sampler = self._make_sampler(~self.train_mask)
+        result.joint_noise_std = 0.0
         return result
 
     def _training_rows(self, key):
@@ -162,9 +174,12 @@ class Task2ImageDataset(BaseImageDataset):
             / 255.0
             for key in CAMERAS
         }
-        obs["state"] = torch.from_numpy(
-            sample["state"][: self.n_obs_steps].copy()
-        ).float()
+        state = np.array(sample["state"][: self.n_obs_steps], dtype=np.float32, copy=True)
+        if self.joint_noise_std:
+            state[:, :7] += np.random.normal(
+                0.0, self.joint_noise_std, size=(len(state), 7)
+            ).astype(np.float32)
+        obs["state"] = torch.from_numpy(state)
         return {
             "obs": obs,
             "action": torch.from_numpy(sample["action"].copy()).float(),

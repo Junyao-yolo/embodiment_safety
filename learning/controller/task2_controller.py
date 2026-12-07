@@ -29,6 +29,9 @@ class ActionController:
         state = np.asarray(state, dtype=np.float32)
         if state.shape != (23,):
             raise ValueError("Expected Task2 state with 23 values")
+        expected = int(np.prod(self.policy.obs_encoder.obs_shapes["state"]))
+        if expected not in (15, 23):
+            raise ValueError(f"Unsupported Task2 state width {expected}")
         sample = {"state": state.copy()}
         for key in CAMERAS:
             sample[key] = np.asarray(images[key]).copy()
@@ -47,9 +50,9 @@ class ActionController:
                 / 255.0
                 for key in CAMERAS
             }
-            obs["state"] = torch.from_numpy(np.stack([row["state"] for row in pair]))[
-                None
-            ].to(self.policy.device)
+            obs["state"] = torch.from_numpy(
+                np.stack([row["state"][:expected] for row in pair])
+            )[None].to(self.policy.device)
             if self.fixed_noise:
                 self.generator.manual_seed(self.seed)
             self.pending = list(

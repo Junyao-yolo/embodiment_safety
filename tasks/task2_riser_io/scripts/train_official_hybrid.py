@@ -24,6 +24,7 @@ from learning.bootstrap import configure
 configure()
 import hydra
 from diffusion_policy.model.diffusion.ema_model import EMAModel
+from learning.controller.task2_vision import install_layer3_encoder
 from learning.dataset.task2_image_dataset import Task2ImageDataset
 
 PREPARED = ROOT / "outputs/task2_riser_io/data/opposed_v002/prepared"
@@ -77,14 +78,27 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--epochs", type=int, required=True)
-    parser.add_argument("--crop", choices=("76", "none"), required=True)
+    parser.add_argument("--crop", choices=("76", "112", "none"), required=True)
+    parser.add_argument("--variant", choices=("official", "state15_layer3"), default="official")
     parser.add_argument("--keep-epochs", type=int, nargs="*", default=())
     args = parser.parse_args()
+    if args.variant == "state15_layer3" and args.crop != "112":
+        raise RuntimeError("state15_layer3 uses the 112 crop")
+    if args.variant == "official" and args.crop == "112":
+        raise RuntimeError("The 112 crop belongs to state15_layer3")
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
     source = json.loads(BASE_CONFIG.read_text())
     policy_cfg = copy.deepcopy(source["official_policy"])
-    policy_cfg["crop_shape"] = [76, 76] if args.crop == "76" else None
+    if args.variant == "state15_layer3":
+        policy_cfg["shape_meta"]["obs"]["state"]["shape"] = [15]
+        policy_cfg["crop_shape"] = [112, 112]
+        policy_cfg["obs_encoder_activation"] = "leaky_relu_0.01"
+        policy_cfg["obs_encoder_group_norm"] = False
+    elif args.crop == "76":
+        policy_cfg["crop_shape"] = [76, 76]
+    else:
+        policy_cfg["crop_shape"] = None
     steps_per_epoch = int(source["steps_per_epoch"])
     updates = steps_per_epoch * args.epochs
     cfg = dict(source)
@@ -95,7 +109,15 @@ def main():
         scheduler_total_steps=updates,
         official_policy=policy_cfg,
         crop=args.crop,
-        changed_variable="crop_shape" if args.crop == "none" else "epoch_budget",
+        variant=args.variant,
+        vision_variant="layer3_imagenet_frozen_bn" if args.variant == "state15_layer3" else None,
+        state_fields=(
+            ["joint_position[7]", "joint_velocity[7]", "gripper_width[1]"]
+            if args.variant == "state15_layer3"
+            else ["joint_position[7]", "joint_velocity[7]", "gripper_width[1]", "previous_joint_target[7]", "previous_gripper_target[1]"]
+        ),
+        joint_position_noise_std_rad=0.01 if args.variant == "state15_layer3" else 0.0,
+        changed_variable="state15_layer3_crop112" if args.variant == "state15_layer3" else ("crop_shape" if args.crop == "none" else "epoch_budget"),
         prepared_dir=str(PREPARED),
     )
     (output / "config.json").write_text(json.dumps(cfg, indent=2))
@@ -106,7 +128,15 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cudnn.benchmark = True
-    dataset = Task2ImageDataset(PREPARED, horizon=16, n_obs_steps=2, pad_before=1, pad_after=7)
+    dataset = Task2ImageDataset(
+        PREPARED,
+        horizon=16,
+        n_obs_steps=2,
+        pad_before=1,
+        pad_after=7,
+        drop_previous_targets=args.variant == "state15_layer3",
+        joint_noise_std=0.01 if args.variant == "state15_layer3" else 0.0,
+    )
     validation = dataset.get_validation_dataset()
     train_batches = math.ceil(len(dataset) / cfg["batch_size"])
     if train_batches != steps_per_epoch:
@@ -119,6 +149,8 @@ def main():
         prefetch_factor=2,
     )
     model = hydra.utils.instantiate(policy_cfg)
+    if args.variant == "state15_layer3":
+        install_layer3_encoder(model)
     model.set_normalizer(dataset.get_normalizer())
     model.cuda()
     ema_model = copy.deepcopy(model)
@@ -155,7 +187,11 @@ def main():
     last = checkpoints / "last.pt"
     if last.exists():
         payload = torch.load(last, map_location="cpu", weights_only=False)
-        if payload["config"]["updates"] != updates or payload["config"]["crop"] != args.crop:
+        if (
+            payload["config"]["updates"] != updates
+            or payload["config"]["crop"] != args.crop
+            or payload["config"].get("variant", "official") != args.variant
+        ):
             raise RuntimeError("Existing last.pt belongs to a different run")
         model.load_state_dict(payload["model"])
         ema_model.load_state_dict(payload["ema"])

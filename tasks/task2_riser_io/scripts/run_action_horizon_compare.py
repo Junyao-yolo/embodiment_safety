@@ -69,7 +69,9 @@ def main():
     payload = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     if "model" not in payload or "official_policy" not in payload.get("config", {}):
         raise ValueError("Checkpoint is missing the official policy weights")
+    from learning.controller.task2_vision import apply_saved_vision
     policy = hydra.utils.instantiate(payload["config"]["official_policy"])
+    apply_saved_vision(policy, payload["config"])
     policy.load_state_dict(payload["model"], strict=True)
     del payload
     policy = policy.cuda().eval()
