@@ -352,9 +352,9 @@ try:
    for name,value in scene_session["render"].items():setattr(setup_render,name,value)
    return
   external=UsdGeom.Camera.Define(stage,'/World/ExternalCamera')
-  external.CreateFocalLengthAttr(23.)
+  external.CreateFocalLengthAttr(20.)
   external.CreateClippingRangeAttr(Gf.Vec2f(.005,10.))
-  mat=Gf.Matrix4d().SetLookAt(Gf.Vec3d(.13,-.57,1.35),Gf.Vec3d(-.15,.055,.86),Gf.Vec3d(0,0,1)).GetInverse()
+  mat=Gf.Matrix4d().SetLookAt(Gf.Vec3d(.58,.04,1.26),Gf.Vec3d(-.18,.04,.78),Gf.Vec3d(0,0,1)).GetInverse()
   UsdGeom.Xformable(external).AddTransformOp().Set(mat)
   paths={'external':'/World/ExternalCamera','wrist_left':'/World/Robot/panda_hand/WristCam_L','wrist_right':'/World/Robot/panda_hand/WristCam_R'}
   setup_render.anns={};setup_render.products=[];setup_render.paths=paths;manifest={}

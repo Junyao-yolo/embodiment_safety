@@ -80,6 +80,7 @@ def main():
     parser.add_argument("--epochs", type=int, required=True)
     parser.add_argument("--crop", choices=("76", "112", "none"), required=True)
     parser.add_argument("--variant", choices=("official", "state15_layer3"), default="official")
+    parser.add_argument("--prepared", type=Path, default=PREPARED)
     parser.add_argument("--keep-epochs", type=int, nargs="*", default=())
     args = parser.parse_args()
     if args.variant == "state15_layer3" and args.crop != "112":
@@ -99,7 +100,21 @@ def main():
         policy_cfg["crop_shape"] = [76, 76]
     else:
         policy_cfg["crop_shape"] = None
-    steps_per_epoch = int(source["steps_per_epoch"])
+    prepared = args.prepared.resolve()
+    dataset = Task2ImageDataset(
+        prepared,
+        horizon=16,
+        n_obs_steps=2,
+        pad_before=1,
+        pad_after=7,
+        drop_previous_targets=args.variant == "state15_layer3",
+        joint_noise_std=0.01 if args.variant == "state15_layer3" else 0.0,
+    )
+    train_batches = math.ceil(len(dataset) / source["batch_size"])
+    official_steps = int(source["steps_per_epoch"])
+    if prepared == PREPARED.resolve() and train_batches != official_steps:
+        raise RuntimeError(f"Expected {official_steps} train batches, found {train_batches}")
+    steps_per_epoch = train_batches
     updates = steps_per_epoch * args.epochs
     cfg = dict(source)
     cfg.update(
@@ -118,7 +133,8 @@ def main():
         ),
         joint_position_noise_std_rad=0.01 if args.variant == "state15_layer3" else 0.0,
         changed_variable="state15_layer3_crop112" if args.variant == "state15_layer3" else ("crop_shape" if args.crop == "none" else "epoch_budget"),
-        prepared_dir=str(PREPARED),
+        prepared_dir=str(prepared),
+        steps_per_epoch=steps_per_epoch,
     )
     (output / "config.json").write_text(json.dumps(cfg, indent=2))
     torch.set_num_threads(4)
@@ -128,19 +144,7 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cudnn.benchmark = True
-    dataset = Task2ImageDataset(
-        PREPARED,
-        horizon=16,
-        n_obs_steps=2,
-        pad_before=1,
-        pad_after=7,
-        drop_previous_targets=args.variant == "state15_layer3",
-        joint_noise_std=0.01 if args.variant == "state15_layer3" else 0.0,
-    )
     validation = dataset.get_validation_dataset()
-    train_batches = math.ceil(len(dataset) / cfg["batch_size"])
-    if train_batches != steps_per_epoch:
-        raise RuntimeError(f"Expected {steps_per_epoch} train batches, found {train_batches}")
     loader_kwargs = dict(
         batch_size=cfg["batch_size"],
         num_workers=cfg["num_workers"],

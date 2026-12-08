@@ -17,18 +17,15 @@ OUT.mkdir(parents=True, exist_ok=True)
 LOG = OUT / "progress.txt"
 SCENE = ROOT / "tasks/task2_riser_io/scene/riser_io_success_v014.usda"
 DEMO = ROOT / "outputs/task2_riser_io/data/opposed_v002/raw/episode_0101"
-# The open-side camera looks into the palm and hides the terminal.
-# These three orbit toward the cable so the finger gap at the terminal
-# faces the lens, while the screw stays beside the wrist.
+# Opposite the arm base, looking back toward it, a little below horizontal.
+# The look point is the middle of the terminal, the seat, and the screw.
 PHASES = (
     ("grasp", 70),
     ("seat", 198),
     ("screw_grasp", 353),
 )
 CAMERAS = (
-    ("behind", (0.22, 0.62, 1.02), (-0.18, -0.08, 0.78), 26.0),
-    ("rear_low", (0.05, 0.42, 0.98), (-0.20, -0.04, 0.78), 24.0),
-    ("above_side", (0.32, -0.28, 1.18), (-0.22, 0.00, 0.78), 26.0),
+    ("opposite", (0.58, 0.04, 1.26), (-0.18, 0.04, 0.78), 20.0),
 )
 
 

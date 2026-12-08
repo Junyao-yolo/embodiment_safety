@@ -197,9 +197,9 @@ try:
   import omni.replicator.core as rep
   if hasattr(setup_render,'anns'):return
   external=UsdGeom.Camera.Define(stage,'/World/ExternalCamera')
-  external.CreateFocalLengthAttr(26.)
+  external.CreateFocalLengthAttr(20.)
   external.CreateClippingRangeAttr(Gf.Vec2f(.005,10.))
-  mat=Gf.Matrix4d().SetLookAt(Gf.Vec3d(.32,-.28,1.18),Gf.Vec3d(-.22,0.,.78),Gf.Vec3d(0,0,1)).GetInverse()
+  mat=Gf.Matrix4d().SetLookAt(Gf.Vec3d(.58,.04,1.26),Gf.Vec3d(-.18,.04,.78),Gf.Vec3d(0,0,1)).GetInverse()
   UsdGeom.Xformable(external).AddTransformOp().Set(mat)
   paths={'external':'/World/ExternalCamera','wrist_left':'/World/Robot/panda_hand/WristCam_L','wrist_right':'/World/Robot/panda_hand/WristCam_R'}
   setup_render.anns={};setup_render.paths=paths;manifest={}

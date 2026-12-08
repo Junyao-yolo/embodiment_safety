@@ -1,0 +1,78 @@
+{
+  "status": "COMPLETE",
+  "target_successes": 20,
+  "completed_successes": 20,
+  "camera_layout": "opposed_v002",
+  "started_unix": 1796728336.6753902,
+  "wall_s": 1625.3363201618195,
+  "workers": {
+    "0": {
+      "status": "COMPLETE",
+      "target_successes": 20,
+      "completed_successes": 20,
+      "seed": 236,
+      "started_unix": 1796729637.7312338,
+      "mode": "persistent_stage",
+      "worker_id": 0,
+      "episode_index_in_process": 5,
+      "engine_startup_wall_s": 30.94069962017238,
+      "performance": {
+        "wall_seconds": 308.89514881093055,
+        "simulation_seconds": 144.0,
+        "components": {
+          "inverse_kinematics": {
+            "seconds": 26.212531827390194,
+            "calls": 7339
+          },
+          "physics_step": {
+            "seconds": 236.7875459464267,
+            "calls": 17364
+          },
+          "state_contact_readback": {
+            "seconds": 6.333675814792514,
+            "calls": 17364
+          },
+          "state_analysis": {
+            "seconds": 10.096667331643403,
+            "calls": 17364
+          },
+          "camera_render_readback": {
+            "seconds": 20.957742751576006,
+            "calls": 1447
+          }
+        }
+      },
+      "wall_seconds": 308.9056561831385,
+      "time_s": 144.0,
+      "phase": "full_verify",
+      "ring_x": -0.09411200881004333,
+      "ring_y": -0.07741563022136688,
+      "ring_z": 0.8181712031364441,
+      "clamp_N": 0.0,
+      "execution_counts": {
+        "expert": 0,
+        "dart": 4175,
+        "policy": 0,
+        "recovery": 3163,
+        "hold": 1224
+      },
+      "phase_execution_counts": {},
+      "teacher_interventions": 66,
+      "route_success_counts": {
+        "left": 7,
+        "high": 4,
+        "direct": 5,
+        "right": 4
+      },
+      "last_accepted": true,
+      "last_error": null,
+      "last_attempt_wall_s": 313.91809007618576,
+      "batch_wall_s": 1614.5592998974025
+    }
+  },
+  "worker_pids": {
+    "0": 834984
+  },
+  "worker_exit_errors": {},
+  "data_root": "/mnt/data2/wjy_SERL/Embodied_Safety/outputs/task2_riser_io/data/external_opposite_v001/raw"
+}
