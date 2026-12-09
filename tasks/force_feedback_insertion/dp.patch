@@ -1,0 +1,103 @@
+diff --git a/diffusion_policy/policy/diffusion_unet_hybrid_image_policy.py b/diffusion_policy/policy/diffusion_unet_hybrid_image_policy.py
+index cb2d848..8406c22 100644
+--- a/diffusion_policy/policy/diffusion_unet_hybrid_image_policy.py
++++ b/diffusion_policy/policy/diffusion_unet_hybrid_image_policy.py
+@@ -38,6 +38,7 @@ class DiffusionUnetHybridImagePolicy(BaseImagePolicy):
+             eval_fixed_crop=False,
+             # parameters passed to step
+             **kwargs):
++        obs_encoder_activation = kwargs.pop("obs_encoder_activation", "relu")
+         super().__init__()
+ 
+         # parse shape_meta
+@@ -100,7 +101,11 @@ class DiffusionUnetHybridImagePolicy(BaseImagePolicy):
+             )
+ 
+         obs_encoder = policy.nets['policy'].nets['encoder'].nets['obs']
+-        
++        if obs_encoder_activation == "leaky_relu_0.01":
++            obs_encoder.activation = nn.LeakyReLU(negative_slope=0.01)
++        elif obs_encoder_activation != "relu":
++            raise ValueError(f"Unsupported obs encoder activation: {obs_encoder_activation}")
++
+         if obs_encoder_group_norm:
+             # replace batch norm with group norm
+             replace_submodules(
+diff --git a/diffusion_policy/workspace/train_diffusion_unet_hybrid_workspace.py b/diffusion_policy/workspace/train_diffusion_unet_hybrid_workspace.py
+index 9219427..5f2a09b 100644
+--- a/diffusion_policy/workspace/train_diffusion_unet_hybrid_workspace.py
++++ b/diffusion_policy/workspace/train_diffusion_unet_hybrid_workspace.py
+@@ -73,15 +73,18 @@ class TrainDiffusionUnetHybridWorkspace(BaseWorkspace):
+         dataset = hydra.utils.instantiate(cfg.task.dataset)
+         assert isinstance(dataset, BaseImageDataset)
+         train_dataloader = DataLoader(dataset, **cfg.dataloader)
+-        normalizer = dataset.get_normalizer()
+ 
+         # configure validation dataset
+         val_dataset = dataset.get_validation_dataset()
+         val_dataloader = DataLoader(val_dataset, **cfg.val_dataloader)
+ 
+-        self.model.set_normalizer(normalizer)
+-        if cfg.training.use_ema:
+-            self.ema_model.set_normalizer(normalizer)
++        if cfg.training.get("preserve_normalizer", False):
++            print("Preserving the loaded normalizer for action and state.")
++        else:
++            normalizer = dataset.get_normalizer()
++            self.model.set_normalizer(normalizer)
++            if cfg.training.use_ema:
++                self.ema_model.set_normalizer(normalizer)
+ 
+         # configure lr scheduler
+         lr_scheduler = get_scheduler(
+@@ -163,7 +166,12 @@ class TrainDiffusionUnetHybridWorkspace(BaseWorkspace):
+                             train_sampling_batch = batch
+ 
+                         # compute loss
+-                        raw_loss = self.model.compute_loss(batch)
++                        use_bf16 = bool(cfg.training.get("bf16", False))
++                        if use_bf16:
++                            with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
++                                raw_loss = self.model.compute_loss(batch)
++                        else:
++                            raw_loss = self.model.compute_loss(batch)
+                         loss = raw_loss / cfg.training.gradient_accumulate_every
+                         loss.backward()
+ 
+@@ -218,13 +226,21 @@ class TrainDiffusionUnetHybridWorkspace(BaseWorkspace):
+ 
+                 # run validation
+                 if (self.epoch % cfg.training.val_every) == 0:
+-                    with torch.no_grad():
++                    fixed_seed = cfg.training.get("fixed_eval_policy_val_seed")
++                    val_model = policy if fixed_seed is not None else self.model
++                    with torch.no_grad(), torch.random.fork_rng(devices=[device], enabled=fixed_seed is not None):
++                        if fixed_seed is not None:
++                            torch.manual_seed(fixed_seed)
+                         val_losses = list()
+                         with tqdm.tqdm(val_dataloader, desc=f"Validation epoch {self.epoch}", 
+                                 leave=False, mininterval=cfg.training.tqdm_interval_sec) as tepoch:
+                             for batch_idx, batch in enumerate(tepoch):
+                                 batch = dict_apply(batch, lambda x: x.to(device, non_blocking=True))
+-                                loss = self.model.compute_loss(batch)
++                                if bool(cfg.training.get("bf16", False)):
++                                    with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
++                                        loss = val_model.compute_loss(batch)
++                                else:
++                                    loss = val_model.compute_loss(batch)
+                                 val_losses.append(loss)
+                                 if (cfg.training.max_val_steps is not None) \
+                                     and batch_idx >= (cfg.training.max_val_steps-1):
+@@ -242,7 +258,11 @@ class TrainDiffusionUnetHybridWorkspace(BaseWorkspace):
+                         obs_dict = batch['obs']
+                         gt_action = batch['action']
+                         
+-                        result = policy.predict_action(obs_dict)
++                        if bool(cfg.training.get("bf16", False)):
++                            with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
++                                result = policy.predict_action(obs_dict)
++                        else:
++                            result = policy.predict_action(obs_dict)
+                         pred_action = result['action_pred']
+                         mse = torch.nn.functional.mse_loss(pred_action, gt_action)
+                         step_log['train_action_mse_error'] = mse.item()

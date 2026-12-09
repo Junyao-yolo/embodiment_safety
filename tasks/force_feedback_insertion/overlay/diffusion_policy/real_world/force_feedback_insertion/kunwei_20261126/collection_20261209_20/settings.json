@@ -1,0 +1,62 @@
+{
+  "max_observation_age_s": 0.3,
+  "force_history_samples": 10,
+  "force_source": "kunwei.KWR75.ethercat",
+  "force_frame": "sensor",
+  "force_interface": "enp5s0",
+  "force_raw_unit": "counts",
+  "force_units": [
+    "count",
+    "count",
+    "count",
+    "count",
+    "count",
+    "count"
+  ],
+  "force_baseline": "/mnt/data2/wjy_SERL/Embodied_Safety/third_party/diffusion_policy/diffusion_policy/real_world/force_feedback_insertion/kunwei_20261126/baseline_post_return_1795679835071014934.json",
+  "unit_conversion_verified": false,
+  "sensor_model": "KWR75A",
+  "nominal_stack_height_m": 0.0315,
+  "seeds": [
+    0,
+    1
+  ],
+  "train_episodes": 16,
+  "validation_episodes": 4,
+  "preparation_force_check": {
+    "window_s": 3,
+    "min_samples": 100,
+    "mean_sigma_multiplier": 15,
+    "std_ratio_limit": 2,
+    "position_error_limit_mm": 5,
+    "orientation_error_limit_deg": 3,
+    "position_motion_limit_mm": 1,
+    "rotation_motion_limit_deg": 0.5,
+    "gripper_width_error_limit_mm": 2,
+    "mean_warning_sigma_multiplier": 5,
+    "threshold_status": "pilot_static_window_limits; moments cover 50 recorded preparation checks with margin",
+    "trend_sigma_multiplier": 10,
+    "mean_offset_limit_counts": [
+      6000,
+      21000,
+      9000,
+      400,
+      1200,
+      2100
+    ]
+  },
+  "evaluation_camera_alignment": {
+    "id": "external_realigned_20261127",
+    "round_id": "normal20_camera_aligned_20261127",
+    "operator_confirmed_adjusted": true,
+    "camera": "side_policy",
+    "serial": "013222070130",
+    "first_trial_after_adjustment": 1,
+    "models": [
+      "A_seed0",
+      "B_seed0",
+      "A_seed1",
+      "B_seed1"
+    ]
+  }
+}

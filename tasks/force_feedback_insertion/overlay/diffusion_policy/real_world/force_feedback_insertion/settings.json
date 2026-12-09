@@ -1,0 +1,9 @@
+{
+  "max_observation_age_s": 0.3,
+  "force_history_samples": 10,
+  "ros_master_uri": "http://127.0.0.1:11311",
+  "force_topic": "/franka_state_controller/franka_states",
+  "seeds": [0, 1],
+  "train_episodes": 16,
+  "validation_episodes": 4
+}
