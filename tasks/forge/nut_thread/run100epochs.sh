@@ -3,14 +3,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 method=$1
 phase=$2
+slug=${3:-nut_thread}
 case "$method" in
-  lowdim) task=forge_nut_thread; batch=128 ;;
-  synthetic_image) task=forge_nut_thread_synthetic_image; batch=32 ;;
+  lowdim) task=forge_$slug; batch=128 ;;
+  synthetic_image) task=forge_${slug}_synthetic_image; batch=32 ;;
   *) exit 2 ;;
 esac
 py="$PWD/algos/diffusion_policy/.venv/bin/python"
 data="$PWD/outputs/datasets/forge/nut_thread/public100_synthetic_views"
-run="$PWD/outputs/runs/forge/nut_thread/diffusion_policy/${method}100_seed42_100epochs"
+if [[ "$slug" != nut_thread ]]; then data="$PWD/outputs/datasets/forge/$slug/public100"; fi
+run="$PWD/outputs/runs/forge/$slug/diffusion_policy/${method}100_seed42_100epochs"
 mkdir -p "$run"
 if [[ "$phase" == train ]]; then
   "$py" -u train.py task="$task" "hydra.run.dir=$run/train" "task.dataset.directory=$data" \
@@ -33,6 +35,9 @@ assert p.is_file()
     candidates=len(rows),checkpoint=str(p)),indent=2))
 PY
 elif [[ "$phase" == test ]]; then
+  exec 9>"$run/evaluation.lock"
+  flock 9
+  if [[ -s "$run/test/eval_log.json" ]]; then exit 0; fi
   ckpt=$("$py" -c 'import sys,json;print(json.load(open(sys.argv[1]))["checkpoint"])' "$run/selection.json")
   "$py" -u eval.py -c "$ckpt" -o "$run/test" task.env_runner.n_test=1007 task.env_runner.num_envs=32 > "$run/test.log" 2>&1
 else

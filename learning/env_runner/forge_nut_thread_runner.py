@@ -7,6 +7,7 @@ import subprocess
 from multiprocessing.connection import Connection
 from pathlib import Path
 
+import numpy as np
 import torch
 from diffusion_policy.env_runner.base_image_runner import BaseImageRunner
 
@@ -24,8 +25,13 @@ def worker(command, logfile, env=None):
                 raise RuntimeError(f"Worker failed, see {logfile}")
         finally:
             if process.poll() is None:
+                link.close()
                 process.terminate()
-                process.wait()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
 
 
 def save_case_observations(output, last_frames):
@@ -50,9 +56,10 @@ def save_case_observations(output, last_frames):
 
 
 class NutThreadRunner(BaseImageRunner):
-    def __init__(self, output_dir, n_test=0, test_start_seed=990000, num_envs=4, synthetic_views=False):
+    def __init__(self, output_dir, n_test=0, test_start_seed=990000, num_envs=4, synthetic_views=False, task_id="Isaac-Forge-NutThread-Direct-v0"):
         super().__init__(output_dir)
         self.n_test = n_test
+        self.task_id = task_id
         self.seed = test_start_seed
         self.num_envs = num_envs
         self.synthetic_views = synthetic_views
@@ -66,13 +73,13 @@ class NutThreadRunner(BaseImageRunner):
         output = Path(self.output_dir)/"rollouts"
         output.mkdir(parents=True,exist_ok=True)
         torch.manual_seed(self.seed)
-        command = ["bash",task/"isaac.sh",task/"rollout.py","--episodes",self.n_test,
+        command = ["bash",task/"isaac.sh",task/"rollout.py","--task-id",self.task_id,"--episodes",self.n_test,
                    "--num-envs",self.num_envs,"--output",output,"--seed",self.seed]
         with ExitStack() as stack:
             if self.synthetic_views:
                 command.append("--synthetic-views")
                 render_py=Path.home()/"anaconda3/envs/safevla/bin/python"
-                render=stack.enter_context(worker([render_py,task/"live_views.py"],output/"views.log",
+                render=stack.enter_context(worker([render_py,task/"live_views.py","--task-id",self.task_id],output/"views.log",
                     {**os.environ,"OPENBLAS_NUM_THREADS":"1","MUJOCO_GL":"egl"}))
             sim=stack.enter_context(worker(command,output/"isaac.log"))
             last_frames = None
@@ -83,7 +90,8 @@ class NutThreadRunner(BaseImageRunner):
                     render.send((raw["state"],raw.pop("scene")))
                 obs={k:torch.as_tensor(v,device=policy.device) for k,v in raw.items()}
                 if self.synthetic_views:
-                    last_frames = render.recv()
+                    last_frames = {key: np.frombuffer(data, dtype=np.uint8).reshape(shape).copy()
+                                   for key, (shape, data) in render.recv().items()}
                     for key,frames in last_frames.items():
                         obs[key]=torch.as_tensor(frames,device=policy.device).permute(0,1,4,2,3).float()/255
                 sim.send(policy.predict_action(obs)["action"].cpu().numpy())

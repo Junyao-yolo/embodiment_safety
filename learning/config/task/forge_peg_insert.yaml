@@ -1,0 +1,20 @@
+name: forge/peg_insert
+shape_meta:
+  action: {shape: [7]}
+  obs:
+    state: {shape: [8], type: low_dim}
+    ft: {shape: [6], type: low_dim}
+    ft_noisy: {shape: [3], type: low_dim}
+crop_shape: null
+dataset:
+  _target_: learning.dataset.forge_nut_thread_dataset.NutThreadDataset
+  directory: ${project_root}/outputs/datasets/forge/peg_insert/public100
+  horizon: ${horizon}
+  n_obs_steps: ${n_obs_steps}
+  n_action_steps: ${n_action_steps}
+env_runner:
+  _target_: learning.env_runner.forge_nut_thread_runner.NutThreadRunner
+  task_id: Isaac-Forge-PegInsert-Direct-v0
+  n_test: 0
+  test_start_seed: 990000
+  num_envs: 4

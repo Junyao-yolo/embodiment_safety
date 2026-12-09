@@ -1,15 +1,18 @@
 """Decode the paired AV1 features into a memory-mapped policy input cache."""
+import sys
 import json
 from pathlib import Path
 import av
 import numpy as np
 
 root = Path(__file__).resolve().parents[3]/"outputs/datasets/forge/nut_thread/public100_synthetic_views"
+if len(sys.argv) == 2:
+    root = Path(sys.argv[1])
 manifest = json.loads((root/"selection.json").read_text())
 rows = manifest["train"] + manifest["validation"]
 for name in ("image", "wrist_image"):
     tmp = root/f"{name}_128.partial.npy"
-    array = np.lib.format.open_memmap(tmp,mode="w+",dtype="u1",shape=(len(rows),449,128,128,3))
+    array = np.lib.format.open_memmap(tmp,mode="w+",dtype="u1",shape=(len(rows),rows[0]["length"],128,128,3))
     for i,row in enumerate(rows):
         ep=row["episode_index"]
         path=root/f"videos/chunk-{ep//1000:03d}"/name/f"episode_{ep:06d}.mp4"

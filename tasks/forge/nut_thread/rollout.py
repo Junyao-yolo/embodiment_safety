@@ -8,6 +8,7 @@ import numpy as np
 from isaaclab.app import AppLauncher
 
 parser = argparse.ArgumentParser()
+parser.add_argument("--task-id", default="Isaac-Forge-NutThread-Direct-v0")
 parser.add_argument("--output", type=Path, required=True)
 parser.add_argument("--num-envs", type=int, required=True)
 parser.add_argument("--episodes", type=int, required=True)
@@ -23,7 +24,7 @@ from isaaclab_tasks.direct.forge.forge_env import ForgeEnv
 from isaaclab_tasks.utils import parse_env_cfg
 from eval_trace import EvalTrace
 
-TASK = "Isaac-Forge-NutThread-Direct-v0"
+TASK = args.task_id
 
 
 class NutThread(ForgeEnv):
@@ -57,7 +58,8 @@ def main():
                     previous = current if first else previous
                     packet = {k:np.stack([previous[k], current[k]], axis=1) for k in current}
                     if args.synthetic_views:
-                        packet["scene"] = (first, env.fixed_pos.cpu().numpy().copy())
+                        fixture = env.fixed_pos if TASK == "Isaac-Forge-NutThread-Direct-v0" else torch.cat((env.fixed_pos, env.fixed_quat), dim=-1)
+                        packet["scene"] = (first, fixture.cpu().numpy().copy())
                     conn.send(packet)
                     pending.extend(np.moveaxis(conn.recv(), 1, 0))
                 previous = current

@@ -30,7 +30,14 @@ def axes(eye, target, up):
     return vec(np.r_[x,np.cross(z,x)])
 
 
-def make_model():
+SCENES = {
+    "NutThread": ("nut_m16", ("bolt_m16",), (0, 0, 0.01), 120),
+    "PegInsert": ("peg_8mm", ("hole_8mm",), (0, 0, 0.05-0.017608), 0),
+    "GearMesh": ("gear_medium", ("gear_base", "gear_small", "gear_large"), (0.02025, 0, 0.0165), 7.5),
+}
+
+
+def make_model(task="NutThread"):
     arm_path = ROBOSUITE/"robots/panda/robot.xml"
     hand_path = ROBOSUITE/"grippers/panda_gripper.xml"
     root = ET.parse(arm_path).getroot()
@@ -49,10 +56,13 @@ def make_model():
     world = root.find("worldbody")
     ET.SubElement(world,"light",pos="0.45 -0.35 1.3",dir="0.05 0.2 -1",directional="true",diffuse="0.82 0.8 0.76",ambient="0.25 0.25 0.25")
     ET.SubElement(world,"geom",name="table",type="box",pos="0.3 0 -0.039",size="0.8 0.65 0.035",rgba="0.16 0.17 0.18 1",group="1")
-    for part,color in (("nut","0.88 0.67 0.06 1"),("bolt","0.76 0.80 0.82 1")):
-        ET.SubElement(assets,"mesh",name=part,file=str(ASSETS/f"factory_{part}_m16.obj"))
-        body=ET.SubElement(world,"body",name=part,mocap="true")
-        ET.SubElement(body,"geom",type="mesh",mesh=part,rgba=color,group="1")
+    held, fixed, _, _ = SCENES[task]
+    mesh_dir = ASSETS if task == "NutThread" else DATA.parents[1]/"paired_render_assets"
+    for part in (held, *fixed):
+        color = "0.88 0.67 0.06 1" if part == held else "0.76 0.80 0.82 1"
+        ET.SubElement(assets, "mesh", name=part, file=str(mesh_dir/f"factory_{part}.obj"))
+        body = ET.SubElement(world, "body", name=part, mocap="true")
+        ET.SubElement(body, "geom", type="mesh", mesh=part, rgba=color, group="1")
     eye = [0.93,-0.29,0.35]
     ET.SubElement(world,"camera",name="image",pos=vec(eye),xyaxes=axes(eye,np.array([0.56,0,0.14]),[0,0,1]),fovy="42")
     eye = [0,0.075,0.046]
@@ -73,8 +83,10 @@ def make_model():
 
 
 class Views:
-    def __init__(self):
-        self.m = make_model()
+    def __init__(self, task="NutThread"):
+        self.task = task
+        self.held, self.fixed, self.grasp, self.nominal_yaw = SCENES[task]
+        self.m = make_model(task)
         self.d = mj.MjData(self.m)
         self.tip = self.m.site("grip_site").id
         self.render = mj.Renderer(self.m,height=256,width=256)
@@ -82,10 +94,14 @@ class Views:
         self.opt.geomgroup[0] = 0
         self.opt.sitegroup[:] = 0
 
-    def reset(self, bolt):
+    def reset(self, fixture):
         self.d.qpos[:7] = [0,-0.1965,0,-1.976,0,1.78,0.785]
-        self.d.mocap_pos[self.m.body("bolt").mocapid[0]] = bolt
-        self.d.mocap_quat[self.m.body("bolt").mocapid[0]] = [0.5,0,0,0.8660254]
+        orientation = fixture[3:] if len(fixture) == 7 else np.roll(
+            Rotation.from_euler("z", self.nominal_yaw, degrees=True).as_quat(), 1)
+        for part in self.fixed:
+            body = self.m.body(part).mocapid[0]
+            self.d.mocap_pos[body] = fixture[:3]
+            self.d.mocap_quat[body] = orientation
 
     def frame(self, state, first):
         pos = state[:3].astype(float)
@@ -103,9 +119,11 @@ class Views:
             step = jac.T@np.linalg.solve(jac@jac.T+np.eye(6)*0.0003,err)
             self.d.qpos[:7] += np.clip(step,-0.15,0.15)
             self.d.qpos[:7] = np.clip(self.d.qpos[:7],self.m.jnt_range[:7,0],self.m.jnt_range[:7,1])
-        obj = rot*Rotation.from_euler("y",180,degrees=True)*Rotation.from_euler("z",90,degrees=True)
-        n = self.m.body("nut").mocapid[0]
-        self.d.mocap_pos[n] = pos-obj.apply([0,0,0.01])
+        obj = rot*Rotation.from_euler("y",180,degrees=True)
+        if self.task == "NutThread":
+            obj = obj*Rotation.from_euler("z",90,degrees=True)
+        n = self.m.body(self.held).mocapid[0]
+        self.d.mocap_pos[n] = pos-obj.apply(self.grasp)
         self.d.mocap_quat[n] = np.roll(obj.as_quat(),1)
         mj.mj_forward(self.m,self.d)
         xyz_error = float(np.linalg.norm(pos-self.d.site_xpos[self.tip]))
@@ -131,18 +149,24 @@ class Movie:
         self.file.close()
 
 
-def episode(views, i, pair=False):
-    manifest = json.loads((DATA/"selection.json").read_text())
+def episode(views, i, pair=False, directory=DATA):
+    manifest = json.loads((directory/"selection.json").read_text())
     ep = (manifest["train"]+manifest["validation"])[i]["episode_index"]
-    state = np.load(DATA/"state.npy",mmap_mode="r")[i]
+    state = np.load(directory/"state.npy",mmap_mode="r")[i]
     # Fit the stationary fixture in this recorded successful episode. At evaluation
     # its transform comes from the simulator's scene, before a policy acts.
-    bolt = np.median(state[-15:,:3],axis=0)-[0,0,0.032]
-    views.reset(bolt)
+    terminal = np.median(state[-15:,:3],axis=0)
+    if views.task == "NutThread":
+        fixture = terminal-[0,0,0.032]
+    else:
+        # The successful insertion places the held base at the fixture target.
+        offset = np.array(views.grasp)
+        fixture = terminal-Rotation.from_euler("z", views.nominal_yaw, degrees=True).apply(offset)
+    views.reset(fixture)
     stem=f"episode_{ep:06d}"
-    paths=[DATA/f"videos/chunk-{ep//1000:03d}"/k/(stem+".mp4") for k in CAMERAS]
+    paths=[directory/f"videos/chunk-{ep//1000:03d}"/k/(stem+".mp4") for k in CAMERAS]
     movies=[Movie(path,256) for path in paths]
-    if pair: movies.append(Movie(DATA/"preview"/(stem+"_synthetic_pair.mp4"),512,True))
+    if pair: movies.append(Movie(directory/"preview"/(stem+"_synthetic_pair.mp4"),512,True))
     errors=[]
     for t,s in enumerate(state):
         rgb,error=views.frame(s,first=t==0)
@@ -150,10 +174,10 @@ def episode(views, i, pair=False):
         if pair: movies[2].write(np.concatenate(rgb,axis=1))
         errors.append(error)
     for movie in movies: movie.close()
-    dest=DATA/"render_metadata"; dest.mkdir(exist_ok=True)
+    dest=directory/"render_metadata"; dest.mkdir(exist_ok=True)
     (dest/(stem+".json")).write_text(json.dumps(dict(source_episode=ep,synthetic_views=True,frames=len(state),fps=15,
-        bolt_position_estimated_from_terminal_success=bolt.tolist(),max_tip_position_error_m=max(errors),
-        mean_tip_position_error_m=np.mean(errors),renderer="MuJoCo",nut_bolt_mesh_source="Isaac Lab Factory M16"),indent=2))
+        fixture_position_estimated_from_terminal_success=fixture.tolist(),fixture_yaw_deg=views.nominal_yaw,max_tip_position_error_m=max(errors),
+        mean_tip_position_error_m=np.mean(errors),renderer="MuJoCo",mesh_source="Isaac Lab Factory", task=views.task),indent=2))
     print(ep, len(state), "max IK error (m)",max(errors),flush=True)
 
 

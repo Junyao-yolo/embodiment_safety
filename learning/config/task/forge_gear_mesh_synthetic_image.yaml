@@ -1,0 +1,23 @@
+name: forge/gear_mesh
+shape_meta:
+  action: {shape: [7]}
+  obs:
+    image: {shape: [3, 128, 128], type: rgb}
+    wrist_image: {shape: [3, 128, 128], type: rgb}
+    state: {shape: [8], type: low_dim}
+    ft: {shape: [6], type: low_dim}
+    ft_noisy: {shape: [3], type: low_dim}
+crop_shape: [112, 112]
+dataset:
+  _target_: learning.dataset.forge_nut_thread_dataset.NutThreadImageDataset
+  directory: ${project_root}/outputs/datasets/forge/gear_mesh/public100
+  horizon: ${horizon}
+  n_obs_steps: ${n_obs_steps}
+  n_action_steps: ${n_action_steps}
+env_runner:
+  _target_: learning.env_runner.forge_nut_thread_runner.NutThreadRunner
+  task_id: Isaac-Forge-GearMesh-Direct-v0
+  n_test: 0
+  synthetic_views: true
+  test_start_seed: 990000
+  num_envs: 4
